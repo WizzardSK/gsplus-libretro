@@ -2054,7 +2054,9 @@ adb_physical_key_update(Kimage *kimage_ptr, int raw_a2code, word32 unicode_c,
 		case 0x03: /* F3 - nothing */
 			break;
 		case 0x04: /* F4 - Emulator config panel */
+#ifndef __LIBRETRO__	/* the core options take its place */
 			cfg_toggle_config_panel();
+#endif
 			break;
 		case 0x05: /* F5 - Force Refresh */
 			g_status_enable = !g_status_enable;
@@ -2073,11 +2075,14 @@ adb_physical_key_update(Kimage *kimage_ptr, int raw_a2code, word32 unicode_c,
 				iwm_update_fast_disk_emul(g_fast_disk_emul_en);
 				printf("g_fast_disk_emul_en is now %d\n",
 							g_fast_disk_emul_en);
-			} else if(g_halt_sim) {
+			}
+#ifndef __LIBRETRO__	/* no debugger window to step it in */
+			else if(g_halt_sim) {
 				do_go();
 			} else {
 				halt2_printf("F7 pressed\n");
 			}
+#endif
 			break;
 		case 0x08: /* F8 - warp pointer */
 			g_warp_pointer = !g_warp_pointer;

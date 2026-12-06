@@ -1,7 +1,7 @@
 # Software Information
 display_name = "Apple - IIGS (GSplus)"
 authors = "Kent Dickey|Dagen Brock"
-supported_extensions = "2mg|2img|po|hdv|dsk|do|nib|d13|woz|kegs|txt|cfg"
+supported_extensions = "2mg|2img|po|hdv|dsk|do|nib|d13|woz|m3u|kegs|txt|cfg"
 corename = "GSplus"
 license = "GPLv3"
 permissions = ""
@@ -21,11 +21,11 @@ cheats = "false"
 input_descriptors = "true"
 memory_descriptors = "false"
 libretro_saves = "false"
-core_options = "false"
+core_options = "true"
 load_subsystem = "false"
 hw_render = "false"
 needs_fullpath = "true"
-disk_control = "false"
+disk_control = "true"
 is_experimental = "true"
 
 # BIOS / Firmware

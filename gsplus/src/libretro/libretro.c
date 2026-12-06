@@ -48,6 +48,16 @@ extern int g_paddle_val[4];
 extern int g_status_enable;
 extern int g_adb_mainwin_has_focus;
 extern char g_config_kegs_name[1024];
+extern int g_limit_speed;
+extern int g_zip_speed_mhz;
+extern int g_video_line_update_interval;
+extern int g_video_center_a2;
+extern int g_user_page2_shadow;
+extern int g_adb_swap_command_option;
+extern int g_joystick_type;
+extern int g_swap_paddles;
+extern int g_invert_paddles;
+extern int g_config_control_panel;
 
 static retro_environment_t environ_cb;
 static retro_video_refresh_t video_cb;
@@ -281,6 +291,323 @@ keyboard_cb(bool down, unsigned keycode, uint32_t character,
 }
 
 /* ---------------------------------------------------------------------- */
+/* Core options: everything the KEGS F4 panel set that matters here (the   */
+/* panel itself is gone in this build).                                    */
+
+static struct retro_core_option_v2_category g_opt_cats[] = {
+	{ "system", "System", "Apple IIgs model, memory and speed." },
+	{ "video", "Video", "How the IIgs picture is drawn." },
+	{ "input", "Input", "Keyboard and joystick." },
+	{ 0, 0, 0 },
+};
+
+static struct retro_core_option_v2_definition g_opt_defs[] = {
+	{ "gsplus_rom", "ROM Version", 0,
+		"The IIgs ROM: ROM 03 (system/gsplus/ROM.03) or ROM 01 (ROM.01). Auto takes the one the content's configuration names, else ROM 03. Applies when the content is restarted.",
+		0, "system",
+		{ { "auto", "Auto" }, { "rom03", "ROM 03" }, { "rom01", "ROM 01" },
+		  { 0, 0 } }, "auto" },
+	{ "gsplus_ram", "Expansion Memory", 0,
+		"Memory on the expansion card, on top of the 1 MB (ROM 03) or 256 KB (ROM 01) on the board. Content Default keeps what the content's configuration sets (8 MB without one). Applies when the content is restarted.",
+		0, "system",
+		{ { "auto", "Content Default" }, { "0", "None" }, { "1", "1 MB" },
+		  { "2", "2 MB" }, { "3", "3 MB" }, { "4", "4 MB" }, { "6", "6 MB" },
+		  { "8", "8 MB" }, { "10", "10 MB" }, { "12", "12 MB" },
+		  { "14", "14 MB" }, { 0, 0 } }, "auto" },
+	{ "gsplus_speed", "CPU Speed", 0,
+		"Fastest speed the IIgs may run at: 1 MHz (Apple II), 2.8 MHz (a stock IIgs), 8 MHz or faster with the ZipGS accelerator, or Unlimited. Content Default keeps what the content's configuration sets (ZipGS without one).",
+		0, "system",
+		{ { "auto", "Content Default" }, { "1", "1.0 MHz" }, { "2", "2.8 MHz" },
+		  { "3", "ZipGS" }, { "0", "Unlimited" }, { 0, 0 } }, "auto" },
+	{ "gsplus_zip_speed", "ZipGS Speed", 0,
+		"Speed of the ZipGS accelerator, when CPU Speed allows it.",
+		0, "system",
+		{ { "auto", "Content Default" }, { "8", "8 MHz" }, { "16", "16 MHz" },
+		  { "32", "32 MHz" }, { "64", "64 MHz" }, { "128", "128 MHz" },
+		  { 0, 0 } }, "auto" },
+	{ "gsplus_page2_shadow", "Text Page 2 Shadow", 0,
+		"Shadow text page 2 on ROM 01 as well (ROM 01 hardware does not). Some programs written for ROM 03 need it.",
+		0, "system",
+		{ { "enabled", 0 }, { "disabled", 0 }, { 0, 0 } }, "enabled" },
+	{ "gsplus_3200", "3200 Color Mode", 0,
+		"Redraw the screen every line so pictures that change the palette per line (3200 colors) show right. Auto does so when the host is fast enough; Off redraws every 8 lines.",
+		0, "video",
+		{ { "0", "Auto" }, { "1", "Full" }, { "8", "Off" }, { 0, 0 } }, "0" },
+	{ "gsplus_center_a2", "Center 8-bit Video Modes", 0,
+		"Center the 560-pixel-wide Apple II modes (text, lores, hires) in the 640-pixel IIgs screen instead of drawing them at the left edge.",
+		0, "video",
+		{ { "enabled", 0 }, { "disabled", 0 }, { 0, 0 } }, "enabled" },
+	{ "gsplus_open_apple", "Open-Apple Key", 0,
+		"The PC key that is the IIgs Open-Apple (Command) key; the other one is Option. Alt sits where Open-Apple is on the IIgs keyboard, next to the space bar.",
+		0, "input",
+		{ { "alt", "Alt" }, { "super", "Windows/Super" }, { 0, 0 } }, "alt" },
+	{ "gsplus_joystick", "Joystick", 0,
+		"What the IIgs joystick follows: the RetroPad (left stick or D-pad, A/Y button 0, B/X button 1), the mouse, or the keypad (numeric keypad keys).",
+		0, "input",
+		{ { "retropad", "RetroPad" }, { "mouse", "Mouse" },
+		  { "keypad", "Keypad" }, { 0, 0 } }, "retropad" },
+	{ "gsplus_swap_paddles", "Swap Joystick X and Y", 0,
+		"Swap paddle 0 and paddle 1.",
+		0, "input",
+		{ { "disabled", 0 }, { "enabled", 0 }, { 0, 0 } }, "disabled" },
+	{ "gsplus_invert_paddles", "Invert Joystick", 0,
+		"Left becomes right and up becomes down.",
+		0, "input",
+		{ { "disabled", 0 }, { "enabled", 0 }, { 0, 0 } }, "disabled" },
+	{ 0, 0, 0, 0, 0, 0, { { 0, 0 } }, 0 },
+};
+
+static struct retro_core_options_v2 g_opts = { g_opt_cats, g_opt_defs };
+
+static const char *
+opt(const char *key)
+{
+	struct retro_variable var = { key, 0 };
+
+	if(environ_cb && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) &&
+								var.value) {
+		return var.value;
+	}
+	return "auto";
+}
+
+static int
+opt_on(const char *key)
+{
+	return !strcmp(opt(key), "enabled");
+}
+
+static void
+set_core_options(void)
+{
+	unsigned version = 0;
+
+	if(environ_cb(RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION, &version) &&
+								version >= 2) {
+		environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &g_opts);
+		return;
+	}
+	/* An old frontend: the plain key; first value is the default */
+	{
+		static struct retro_variable vars[32];
+		static char buf[32][512];
+		int	i, n = 0, v;
+
+		for(i = 0; g_opt_defs[i].key && n < 31; i++) {
+			const struct retro_core_option_v2_definition *d = &g_opt_defs[i];
+			size_t len;
+			snprintf(buf[n], sizeof(buf[n]), "%s; ", d->desc);
+			len = strlen(buf[n]);
+			/* default first */
+			for(v = 0; d->values[v].value; v++) {
+				if(!strcmp(d->values[v].value, d->default_value)) {
+					len += snprintf(buf[n] + len, sizeof(buf[n]) - len,
+						"%s", d->values[v].value);
+				}
+			}
+			for(v = 0; d->values[v].value; v++) {
+				if(strcmp(d->values[v].value, d->default_value)) {
+					len += snprintf(buf[n] + len, sizeof(buf[n]) - len,
+						"|%s", d->values[v].value);
+				}
+			}
+			vars[n].key = d->key;
+			vars[n].value = buf[n];
+			n++;
+		}
+		vars[n].key = 0;
+		vars[n].value = 0;
+		environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, vars);
+	}
+}
+
+/* What the content's configuration set, for the Content Default choices */
+static int g_cfg_limit_speed, g_cfg_zip_speed;
+
+static void
+apply_options(void)
+{
+	const char *v;
+
+	v = opt("gsplus_speed");
+	g_limit_speed = strcmp(v, "auto") ? atoi(v) : g_cfg_limit_speed;
+	v = opt("gsplus_zip_speed");
+	g_zip_speed_mhz = strcmp(v, "auto") ? atoi(v) : g_cfg_zip_speed;
+	g_user_page2_shadow = opt_on("gsplus_page2_shadow");
+	v = opt("gsplus_3200");
+	g_video_line_update_interval = strcmp(v, "auto") ? atoi(v) : 0;
+	g_video_center_a2 = strcmp(opt("gsplus_center_a2"), "disabled") != 0;
+	/* the keymap gives Alt = Option and Super = Open-Apple; KEGS swaps them
+	 * (its default on Windows and Linux) */
+	g_adb_swap_command_option = strcmp(opt("gsplus_open_apple"), "super") != 0;
+	v = opt("gsplus_joystick");
+	g_joystick_type = !strcmp(v, "mouse") ? 1 : !strcmp(v, "keypad") ? 0 : 2;
+	g_swap_paddles = opt_on("gsplus_swap_paddles");
+	g_invert_paddles = opt_on("gsplus_invert_paddles");
+	if(g_km) {
+		video_set_x_refresh_needed(g_km, 1);
+	}
+}
+
+/* ---------------------------------------------------------------------- */
+/* Disk control: the images of the content (its configuration's 3.5" and  */
+/* 5.25" drives, an .m3u's lines, or the image itself), swapped in the     */
+/* drive the first one is in.                                              */
+
+#define GSP_MAX_IMAGES	32
+
+static char *g_img[GSP_MAX_IMAGES];
+static unsigned g_num_img, g_img_index;
+static int g_img_ejected;
+static int g_ctl_slot = 5, g_ctl_drive = 0;
+
+static void
+images_clear(void)
+{
+	unsigned i;
+
+	for(i = 0; i < g_num_img; i++) {
+		free(g_img[i]);
+		g_img[i] = 0;
+	}
+	g_num_img = g_img_index = 0;
+	g_img_ejected = 0;
+	g_ctl_slot = 5;
+	g_ctl_drive = 0;
+}
+
+static void
+images_add(const char *path, int slot, int drive)
+{
+	if(g_num_img >= GSP_MAX_IMAGES || (slot != 5 && slot != 6)) {
+		return;
+	}
+	if(g_num_img == 0) {
+		g_ctl_slot = slot;
+		g_ctl_drive = drive;
+	}
+	g_img[g_num_img++] = strdup(path);
+}
+
+static const char *drive_for(const char *path);
+
+/* The drive an image swapped in goes in: the content's drive if it is the
+ * same kind, else drive 1 of the kind it is */
+static void
+image_target(const char *path, int *slot, int *drive)
+{
+	int	s = drive_for(path)[1] - '0';
+
+	if(s == 7) {
+		s = g_ctl_slot;
+	}
+	*slot = s;
+	*drive = (s == g_ctl_slot) ? g_ctl_drive : 0;
+}
+
+static bool RETRO_CALLCONV
+dc_set_eject_state(bool ejected)
+{
+	int	slot, drive;
+
+	if(ejected == (bool)g_img_ejected) {
+		return true;
+	}
+	if(g_img_index < g_num_img) {
+		image_target(g_img[g_img_index], &slot, &drive);
+		if(ejected) {
+			iwm_eject_disk_by_num(slot, drive);
+		} else {
+			insert_disk(slot, drive, g_img[g_img_index], 0, 0, -1, 0);
+		}
+	}
+	g_img_ejected = ejected;
+	return true;
+}
+
+static bool RETRO_CALLCONV dc_get_eject_state(void) { return g_img_ejected; }
+static unsigned RETRO_CALLCONV dc_get_image_index(void) { return g_img_index; }
+static unsigned RETRO_CALLCONV dc_get_num_images(void) { return g_num_img; }
+
+static bool RETRO_CALLCONV
+dc_set_image_index(unsigned index)
+{
+	if(!g_img_ejected) {
+		return false;
+	}
+	g_img_index = index;	/* == g_num_img: no disk */
+	return index <= g_num_img;
+}
+
+static bool RETRO_CALLCONV
+dc_replace_image_index(unsigned index, const struct retro_game_info *info)
+{
+	if(index >= g_num_img) {
+		return false;
+	}
+	if(!info || !info->path) {
+		free(g_img[index]);
+		memmove(&g_img[index], &g_img[index + 1],
+				(g_num_img - index - 1) * sizeof(g_img[0]));
+		g_num_img--;
+		if(g_img_index > index) {
+			g_img_index--;
+		}
+		return true;
+	}
+	free(g_img[index]);
+	g_img[index] = strdup(info->path);
+	return true;
+}
+
+static bool RETRO_CALLCONV
+dc_add_image_index(void)
+{
+	if(g_num_img >= GSP_MAX_IMAGES) {
+		return false;
+	}
+	g_img[g_num_img++] = strdup("");
+	return true;
+}
+
+static bool RETRO_CALLCONV
+dc_set_initial_image(unsigned index, const char *path)
+{
+	(void)index; (void)path;
+	return false;
+}
+
+static bool RETRO_CALLCONV
+dc_get_image_path(unsigned index, char *path, size_t len)
+{
+	if(index >= g_num_img || !g_img[index][0]) {
+		return false;
+	}
+	snprintf(path, len, "%s", g_img[index]);
+	return true;
+}
+
+static bool RETRO_CALLCONV
+dc_get_image_label(unsigned index, char *label, size_t len)
+{
+	const char *base;
+
+	if(index >= g_num_img || !g_img[index][0]) {
+		return false;
+	}
+	base = strrchr(g_img[index], '/');
+	snprintf(label, len, "%s", base ? base + 1 : g_img[index]);
+	return true;
+}
+
+static struct retro_disk_control_ext_callback g_dc = {
+	dc_set_eject_state, dc_get_eject_state, dc_get_image_index,
+	dc_set_image_index, dc_get_num_images, dc_replace_image_index,
+	dc_add_image_index, dc_set_initial_image, dc_get_image_path,
+	dc_get_image_label,
+};
+
+/* ---------------------------------------------------------------------- */
 /* Content -> config.kegs                                                  */
 
 static char g_system_dir[1024], g_save_dir[1024];
@@ -441,13 +768,20 @@ write_config(const char *content)
 
 	snprintf(cfgdir, sizeof(cfgdir), "%s/gsplus", g_save_dir);
 	mkdir(cfgdir, 0777);
-	base = strrchr(content, '/');
-	base = base ? base + 1 : content;
-	snprintf(g_config_kegs_name, sizeof(g_config_kegs_name),
+	images_clear();
+	if(!content) {
+		snprintf(g_config_kegs_name, sizeof(g_config_kegs_name),
+						"%s/config.kegs", cfgdir);
+		snprintf(dir, sizeof(dir), ".");
+	} else {
+		base = strrchr(content, '/');
+		base = base ? base + 1 : content;
+		snprintf(g_config_kegs_name, sizeof(g_config_kegs_name),
 						"%s/%s.kegs", cfgdir, base);
-	dir_of(content, dir, sizeof(dir));
+		dir_of(content, dir, sizeof(dir));
+	}
 
-	if(is_config_file(content)) {
+	if(content && is_config_file(content)) {
 		/* The ROM version the file names (GSplus\ROM1 -> ROM 01) */
 		in = fopen(content, "r");
 		if(!in) {
@@ -463,6 +797,11 @@ write_config(const char *content)
 		}
 		fclose(in);
 	}
+	if(!strcmp(opt("gsplus_rom"), "rom01")) {
+		want01 = 1;
+	} else if(!strcmp(opt("gsplus_rom"), "rom03")) {
+		want01 = 0;
+	}
 	have_rom = find_rom(want01, rom, sizeof(rom));
 	if(!have_rom) {
 		lr_log(RETRO_LOG_ERROR, "No Apple IIgs ROM (ROM.03 or ROM.01) "
@@ -475,9 +814,50 @@ write_config(const char *content)
 		lr_log(RETRO_LOG_ERROR, "Cannot write %s\n", g_config_kegs_name);
 		return 0;
 	}
-	fprintf(out, "# written by the GSplus libretro core for %s\n", content);
+	fprintf(out, "# written by the GSplus libretro core for %s\n",
+					content ? content : "no content");
 	fprintf(out, "g_cfg_rom_path = %s\n", rom);
-	if(is_config_file(content)) {
+	if(!content) {
+		/* nothing in the drives */
+	} else if(!strcasecmp(ext_of(content), "m3u")) {
+		/* one image per line, relative to the playlist; the first one
+		 * goes in */
+		in = fopen(content, "r");
+		while(in && fgets(line, sizeof(line), in)) {
+			size_t len = strlen(line);
+			char *v = line, *s;
+			while(len && (line[len - 1] == '\n' || line[len - 1] == '\r' ||
+				      line[len - 1] == ' ')) {
+				line[--len] = 0;
+			}
+			while(*v == ' ' || *v == '\t') {
+				v++;
+			}
+			if(!*v || *v == '#') {
+				continue;
+			}
+			for(s = v; *s; s++) {
+				if(*s == '\\') {
+					*s = '/';
+				}
+			}
+			if(*v != '/') {
+				path_in_dir(dir, v, val, sizeof(val));
+			} else {
+				snprintf(val, sizeof(val), "%s", v);
+			}
+			if(g_num_img == 0) {
+				const char *d = drive_for(val);
+				fprintf(out, "%s = %s\n", d, val);
+				images_add(val, d[1] - '0', 0);
+			} else {
+				images_add(val, drive_for(val)[1] - '0', 0);
+			}
+		}
+		if(in) {
+			fclose(in);
+		}
+	} else if(is_config_file(content)) {
 		in = fopen(content, "r");
 		while(in && fgets(line, sizeof(line), in)) {
 			char *p = line, *eq;
@@ -511,6 +891,9 @@ write_config(const char *content)
 					*s = 0;
 				}
 				fprintf(out, "%s = %s\n", p, val);
+				if(*v) {
+					images_add(val, p[1] - '0', atoi(p + 3) - 1);
+				}
 				continue;
 			}
 			fprintf(out, "%s\n", line);
@@ -519,7 +902,14 @@ write_config(const char *content)
 			fclose(in);
 		}
 	} else {
-		fprintf(out, "%s = %s\n", drive_for(content), content);
+		const char *d = drive_for(content);
+		fprintf(out, "%s = %s\n", d, content);
+		images_add(content, d[1] - '0', 0);
+	}
+	/* the options win over the content's configuration */
+	if(strcmp(opt("gsplus_ram"), "auto")) {
+		fprintf(out, "g_mem_size_exp = 0x%x\n",
+					atoi(opt("gsplus_ram")) * 0x100000);
 	}
 	fclose(out);
 	lr_log(RETRO_LOG_INFO, "config %s, ROM %s\n", g_config_kegs_name, rom);
@@ -540,6 +930,7 @@ retro_set_environment(retro_environment_t cb)
 		log_cb = logging.log;
 	}
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_content);
+	set_core_options();
 }
 
 void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
@@ -560,7 +951,7 @@ retro_get_system_info(struct retro_system_info *info)
 #else
 	info->library_version = "1.38";
 #endif
-	info->valid_extensions = "2mg|2img|po|hdv|dsk|do|nib|d13|woz|kegs|txt|cfg";
+	info->valid_extensions = "2mg|2img|po|hdv|dsk|do|nib|d13|woz|m3u|kegs|txt|cfg";
 	info->need_fullpath = true;
 	info->block_extract = false;
 }
@@ -643,43 +1034,10 @@ retro_load_game(const struct retro_game_info *game)
 	environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *)desc);
 	environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
 
-	if(game && game->path) {
-		if(!write_config(game->path)) {
-			return false;
-		}
-	} else {
-		char rom[1024];
-		char cfgdir[1100];
-		FILE *out;
-		if(!find_rom(0, rom, sizeof(rom))) {
-			lr_log(RETRO_LOG_ERROR, "No Apple IIgs ROM in %s/gsplus\n",
-								g_system_dir);
-			return false;
-		}
-		snprintf(cfgdir, sizeof(cfgdir), "%s/gsplus", g_save_dir);
-		mkdir(cfgdir, 0777);
-		snprintf(g_config_kegs_name, sizeof(g_config_kegs_name),
-						"%s/config.kegs", cfgdir);
-		out = fopen(g_config_kegs_name, "a");
-		if(out) {
-			fclose(out);
-		}
-		out = fopen(g_config_kegs_name, "r");
-		if(out) {
-			char line[2048];
-			int has = 0;
-			while(fgets(line, sizeof(line), out)) {
-				if(!strncmp(line, "g_cfg_rom_path", 14)) {
-					has = 1;
-				}
-			}
-			fclose(out);
-			if(!has && (out = fopen(g_config_kegs_name, "a"))) {
-				fprintf(out, "g_cfg_rom_path = %s\n", rom);
-				fclose(out);
-			}
-		}
+	if(!write_config((game && game->path) ? game->path : 0)) {
+		return false;
 	}
+	environ_cb(RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE, &g_dc);
 
 	g_preferred_rate = GSP_RATE;
 	if(parse_argv(1, argv, 1)) {
@@ -706,6 +1064,14 @@ retro_load_game(const struct retro_game_info *game)
 	g_fb_w = w;
 	g_fb_h = h;
 	g_adb_mainwin_has_focus = 1;
+	if(g_config_control_panel) {
+		/* KEGS wants its configuration panel: the ROM did not load */
+		lr_log(RETRO_LOG_ERROR, "The ROM did not load\n");
+		return false;
+	}
+	g_cfg_limit_speed = g_limit_speed;
+	g_cfg_zip_speed = g_zip_speed_mhz;
+	apply_options();
 	g_started = 1;
 	return true;
 }
@@ -722,6 +1088,7 @@ void
 retro_unload_game(void)
 {
 	g_started = 0;
+	images_clear();
 }
 
 unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
@@ -732,6 +1099,13 @@ retro_run(void)
 	Change_rect rect;
 	int	i, w, h;
 
+	{
+		bool updated = false;
+		if(environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) &&
+								updated) {
+			apply_options();
+		}
+	}
 	input_poll_cb();
 	poll_pad();
 	poll_mouse();
