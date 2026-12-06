@@ -61,9 +61,6 @@ ROM version and expansion memory apply when the content is restarted, the rest a
 
 Savestates hold the whole machine: CPU, memory, soft switches, sound, video, keyboard and mouse, and each drive's head. The disk images are not in them: KEGS writes to an image as the machine does, so loading a state does not undo what was written to a disk since. A state loads only into the same ROM version and memory size it was saved with.
 
-## Not done yet
-
-
 ## License
 
 GPLv3, as GSplus and KEGS.
