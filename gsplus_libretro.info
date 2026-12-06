@@ -1,0 +1,41 @@
+# Software Information
+display_name = "Apple - IIGS (GSplus)"
+authors = "Kent Dickey|Dagen Brock"
+supported_extensions = "2mg|2img|po|hdv|dsk|do|nib|d13|woz|kegs|txt|cfg"
+corename = "GSplus"
+license = "GPLv3"
+permissions = ""
+display_version = "1.38"
+categories = "Emulator"
+
+# Hardware Information
+manufacturer = "Apple"
+systemname = "Apple IIGS"
+systemid = "apple_iigs"
+
+# Libretro Features
+database = "Apple - IIGS"
+supports_no_game = "true"
+savestate = "false"
+cheats = "false"
+input_descriptors = "true"
+memory_descriptors = "false"
+libretro_saves = "false"
+core_options = "false"
+load_subsystem = "false"
+hw_render = "false"
+needs_fullpath = "true"
+disk_control = "false"
+is_experimental = "true"
+
+# BIOS / Firmware
+firmware_count = 2
+firmware0_desc = "gsplus/ROM.03 (Apple IIGS ROM 03, 256 KB)"
+firmware0_path = "gsplus/ROM.03"
+firmware0_opt = "true"
+firmware1_desc = "gsplus/ROM.01 (Apple IIGS ROM 01, 128 KB)"
+firmware1_path = "gsplus/ROM.01"
+firmware1_opt = "true"
+notes = "(!) One of the two ROMs is required.|(!) ROM.03 from MAME's apple2gs set: 341-0728 + the second and then the first 64 KB of 341-0748.|(!) ROM.01: MAME's apple2gsr1 file 342-0077-b.|Content: a disk image, or a config.kegs-style file (eXo's GSplus config.txt) naming the image in each drive."
+
+description = "GSplus, Dagen Brock's build of Kent Dickey's KEGS: an Apple IIgs emulator (65816, Ensoniq DOC sound, 3.5\" and 5.25\" drives, SmartPort hard disks, Mockingboard)."

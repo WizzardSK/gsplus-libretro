@@ -13,4 +13,6 @@ skills-lock.json
 # Absolute trash
 .DS_Store
 *.o
-gsplus_libretro.*
+gsplus_libretro.so
+gsplus_libretro.dll
+gsplus_libretro.dylib
