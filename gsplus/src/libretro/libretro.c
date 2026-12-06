@@ -19,6 +19,7 @@
 #include <string.h>
 #include <stdarg.h>
 #include <sys/stat.h>
+#include <dirent.h>
 
 #include "defc.h"
 #include "libretro.h"
@@ -404,6 +405,32 @@ is_config_file(const char *path)
 		!strcasecmp(ext, "cfg") || !strcasecmp(ext, "conf");
 }
 
+/* dir/name, or the file in dir whose name matches without case (eXo's
+ * config.txt files were written on Windows: game.po for Game.po) */
+static void
+path_in_dir(const char *dir, const char *name, char *out, size_t outlen)
+{
+	struct stat st;
+	DIR	*d;
+	struct dirent *e;
+
+	snprintf(out, outlen, "%s/%s", dir, name);
+	if(stat(out, &st) == 0 || strchr(name, '/')) {
+		return;
+	}
+	d = opendir(dir);
+	if(!d) {
+		return;
+	}
+	while((e = readdir(d)) != 0) {
+		if(!strcasecmp(e->d_name, name)) {
+			snprintf(out, outlen, "%s/%s", dir, e->d_name);
+			break;
+		}
+	}
+	closedir(d);
+}
+
 static int
 write_config(const char *content)
 {
@@ -475,7 +502,7 @@ write_config(const char *content)
 				}
 				*eq = 0;
 				if(*v && *v != '/') {
-					snprintf(val, sizeof(val), "%s/%s", dir, v);
+					path_in_dir(dir, v, val, sizeof(val));
 				} else {
 					snprintf(val, sizeof(val), "%s", v);
 				}
