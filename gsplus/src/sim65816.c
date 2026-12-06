@@ -1119,7 +1119,9 @@ run_16ms()
 	g_dtime_in_run_16ms += (dtime_end - dtime_start);
 
 	// If we are ahead, then do the sleep now
-	micro_sleep(g_dtime_sleep);
+#ifndef __LIBRETRO__
+	micro_sleep(g_dtime_sleep);	// a libretro frontend paces the frames
+#endif
 	dtime_end2 = get_dtime();
 	//printf("Did sleep for %f, dtime passed:%f\n", g_dtime_sleep,
 	//					dtime_end2 - dtime_end);

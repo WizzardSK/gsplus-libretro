@@ -1,0 +1,65 @@
+# GSplus libretro core
+#   make -f Makefile.libretro [platform=unix|win|osx] [DEBUG=1]
+
+TARGET_NAME := gsplus
+SRC := gsplus/src
+
+ifeq ($(platform),)
+   platform = unix
+   ifeq ($(shell uname -s),)
+      platform = win
+   else ifneq ($(findstring MINGW,$(shell uname -s)),)
+      platform = win
+   else ifneq ($(findstring MSYS,$(shell uname -s)),)
+      platform = win
+   else ifneq ($(findstring Darwin,$(shell uname -s)),)
+      platform = osx
+   endif
+endif
+
+CC ?= gcc
+
+ifneq ($(filter win%,$(platform)),)
+   TARGET  := $(TARGET_NAME)_libretro.dll
+   LDFLAGS += -shared -static-libgcc -Wl,--version-script=$(SRC)/libretro/link.T -Wl,--no-undefined
+   LIBS    += -lws2_32
+else ifeq ($(platform),osx)
+   TARGET  := $(TARGET_NAME)_libretro.dylib
+   fpic    := -fPIC
+   LDFLAGS += -dynamiclib
+else
+   TARGET  := $(TARGET_NAME)_libretro.so
+   fpic    := -fPIC
+   LDFLAGS += -shared -Wl,--version-script=$(SRC)/libretro/link.T -Wl,--no-undefined -Wl,-Bsymbolic
+endif
+
+ifeq ($(DEBUG),1)
+   CFLAGS += -O0 -g
+else
+   CFLAGS += -O2
+endif
+
+GSPLUS_VERSION ?= 1.38.0
+CFLAGS += $(fpic) -Wall -D__LIBRETRO__ -DSDL_AUDIO -DSDL_INPUT \
+	'-DGSPLUS_VERSION_STR="$(GSPLUS_VERSION)"' -I$(SRC) -I$(SRC)/libretro
+
+CORE := adb engine_c clock config debugger scc scc_socket_driver \
+	scc_windriver scc_unixdriver iwm joystick_driver moremem paddles \
+	mockingboard sim65816 smartport doc sound sound_driver woz unshk \
+	undeflate dynapro dyna_type dyna_filt dyna_validate applesingle video \
+	voc compile_time
+
+OBJS := $(addprefix $(SRC)/,$(addsuffix .o,$(CORE))) $(SRC)/libretro/libretro.o
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	$(CC) $(fpic) -o $@ $(OBJS) $(LDFLAGS) $(LIBS) -lm
+
+%.o: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+clean:
+	rm -f $(OBJS) $(TARGET)
+
+.PHONY: all clean
