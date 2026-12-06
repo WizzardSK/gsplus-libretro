@@ -22,7 +22,7 @@ CC ?= gcc
 ifneq ($(filter win%,$(platform)),)
    TARGET  := $(TARGET_NAME)_libretro.dll
    LDFLAGS += -shared -static-libgcc -Wl,--version-script=$(SRC)/libretro/link.T -Wl,--no-undefined
-   LIBS    += -lws2_32
+   LIBS    += -lws2_32 -lwinmm
 else ifeq ($(platform),osx)
    TARGET  := $(TARGET_NAME)_libretro.dylib
    fpic    := -fPIC
