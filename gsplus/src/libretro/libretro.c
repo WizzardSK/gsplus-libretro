@@ -763,25 +763,6 @@ retro_run(void)
 	}
 	video_cb(g_fb, g_fb_w, g_fb_h, GSP_MAX_W * sizeof(word32));
 
-	{
-		/* every 10 s: how much sound the core passed on (debug log) */
-		static unsigned frames, sent;
-		static int peak;
-		size_t j;
-		for(j = 0; j < g_snd_frames * 2; j++) {
-			int v = g_snd[j] < 0 ? -g_snd[j] : g_snd[j];
-			if(v > peak) {
-				peak = v;
-			}
-		}
-		sent += (unsigned)g_snd_frames;
-		if(++frames >= 600) {
-			lr_log(RETRO_LOG_DEBUG, "sound: %u frames in 10 s, peak %d\n",
-								sent, peak);
-			frames = sent = 0;
-			peak = 0;
-		}
-	}
 	if(g_snd_frames && audio_batch_cb) {
 		size_t done = 0;
 		while(done < g_snd_frames) {
