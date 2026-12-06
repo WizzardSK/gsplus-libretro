@@ -2263,3 +2263,30 @@ adb_mainwin_focus(int has_focus)
 		adb_nonmain_check();
 	}
 }
+
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+adb_state(Stio *s)
+{
+	ST(g_adb_repeat_delay); ST(g_adb_repeat_rate); ST(g_adb_repeat_info);
+	ST(g_adb_char_set); ST(g_adb_layout_lang); ST(g_adb_interrupt_byte);
+	ST(g_adb_state); ST(g_adb_cmd); ST(g_adb_cmd_len); ST(g_adb_cmd_so_far);
+	ST(g_adb_cmd_data); ST(g_adb_data); ST(g_adb_data_pending);
+	ST(g_c027_val); ST(g_c025_val); ST(g_adb_mode);
+	ST(g_mouse_a2_x); ST(g_mouse_a2_y); ST(g_mouse_a2_button);
+	ST(g_mouse_fifo_pos); ST(g_mouse_raw_x); ST(g_mouse_raw_y);
+	ST(g_mouse_fifo); ST(g_adb_mouse_valid_data); ST(g_adb_mouse_coord);
+	ST(g_key_down); ST(g_hard_key_down); ST(g_a2code_down);
+	ST(g_kbd_read_no_update); ST(g_kbd_chars_buffered); ST(g_kbd_buf);
+	ST(g_adb_repeat_vbl); ST(g_kbd_dev_addr); ST(g_mouse_dev_addr);
+	ST(g_kbd_ctl_addr); ST(g_mouse_ctl_addr); ST(g_virtual_key_up);
+	ST(g_keypad_key_is_down); ST(g_kbd_reg0_pos); ST(g_kbd_reg0_data);
+	ST(g_kbd_reg3_16bit); ST(adb_memory);
+	if(s->mode == ST_LOAD) {
+		/* a paste in progress is not part of the machine */
+		g_kbd_paste_rd_pos = g_kbd_paste_wr_pos = 0;
+	}
+}
+#endif

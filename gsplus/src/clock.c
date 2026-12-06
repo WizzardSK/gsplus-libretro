@@ -425,3 +425,13 @@ do_clock_data()
 	}
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+clock_state(Stio *s)
+{
+	ST(g_clk_mode); ST(g_clk_read); ST(g_clk_reg1); ST(g_bram);
+	ST(g_clk_cur_time); ST(g_clk_next_vbl_update);
+}
+#endif

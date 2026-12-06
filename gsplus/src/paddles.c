@@ -261,3 +261,13 @@ paddle_update_buttons()
 		g_paddle_buttons &= ~3;
 	}
 }
+
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+paddles_state(Stio *s)
+{
+	ST(g_paddle_trig_dfcyc); ST(g_paddle_val); ST(g_paddle_dfcyc);
+}
+#endif

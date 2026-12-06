@@ -2154,3 +2154,88 @@ kegs_lseek(int fd, dword64 offs, int whence)
 #endif
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+/* Events are a linked list through g_event_list: their links go out as
+ * indices (-1 none, -2 the free list head, -3 the start). */
+static int
+st_event_index(Event *e)
+{
+	if(e == 0) {
+		return -1;
+	}
+	if(e == &g_event_free) {
+		return -2;
+	}
+	if(e == &g_event_start) {
+		return -3;
+	}
+	return (int)(e - &g_event_list[0]);
+}
+
+static Event *
+st_event_ptr(int idx)
+{
+	if(idx == -2) {
+		return &g_event_free;
+	}
+	if(idx == -3) {
+		return &g_event_start;
+	}
+	if(idx < 0 || idx >= MAX_EVENTS) {
+		return 0;
+	}
+	return &g_event_list[idx];
+}
+
+void
+sim_state(Stio *s)
+{
+	Fplus	*fp[4] = { &g_recip_projected_pmhz_slow,
+		&g_recip_projected_pmhz_fast, &g_recip_projected_pmhz_zip,
+		&g_recip_projected_pmhz_unl };
+	Event	*e;
+	int	i, idx;
+
+	ST(engine.dfcyc); ST(engine.kpc); ST(engine.acc); ST(engine.xreg);
+	ST(engine.yreg); ST(engine.stack); ST(engine.dbank);
+	ST(engine.direct); ST(engine.psr);
+	idx = -1;
+	for(i = 0; i < 4; i++) {
+		if(engine.fplus_ptr == fp[i]) {
+			idx = i;
+		}
+	}
+	ST(idx);
+	if(s->mode == ST_LOAD) {
+		engine.fplus_ptr = (idx >= 0 && idx < 4) ? fp[idx] : 0;
+	}
+	ST(g_recip_projected_pmhz_slow); ST(g_recip_projected_pmhz_fast);
+	ST(g_recip_projected_pmhz_zip); ST(g_recip_projected_pmhz_unl);
+	ST(g_projected_pmhz); ST(g_zip_pmhz); ST(g_sim_mhz);
+	ST(g_dcycles_end); ST(g_last_vbl_dfcyc); ST(g_cur_dfcyc);
+	ST(g_last_vbl_dadjcycs); ST(g_dadjcycs);
+	ST(g_wait_pending); ST(g_stp_pending);
+	ST(g_engine_action); ST(g_engine_recalc_event);
+	ST(g_engine_scan_int); ST(g_engine_doc_int);
+	ST(g_25sec_cntr); ST(g_1sec_cntr);
+	ST(g_code_red); ST(g_code_yellow);
+	ST(g_dfcyc_scan_int); ST(g_scan_int_events);
+	ST(g_vbl_count); ST(g_vbl_index_count); ST(g_cycs_end_16ms);
+	ST(g_line_ref_amt); ST(g_video_pixel_dcount);
+	for(i = 0; i < MAX_EVENTS + 2; i++) {
+		e = (i < MAX_EVENTS) ? &g_event_list[i] :
+			(i == MAX_EVENTS) ? &g_event_free : &g_event_start;
+		idx = st_event_index(e->next);
+		ST(e->dfcyc);
+		ST(e->type);
+		ST(idx);
+		if(s->mode == ST_LOAD) {
+			e->next = st_event_ptr(idx);
+		}
+	}
+	st_io(s, g_memory_ptr, g_mem_size_total);
+	st_io(s, g_slow_memory_ptr, 128*1024);
+}
+#endif

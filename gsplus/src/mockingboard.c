@@ -663,3 +663,12 @@ mockingboard_show(int got_num, word32 disable_mask)
 	}
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+mockingboard_state(Stio *s)
+{
+	ST(g_mockingboard_last_int_dusec); ST(g_mockingboard_event_int_dusec);
+}
+#endif

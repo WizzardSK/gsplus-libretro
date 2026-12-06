@@ -218,3 +218,13 @@ voc_update_interlace(dword64 dfcyc)
 	}
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+voc_state(Stio *s)
+{
+	ST(g_voc_reg1); ST(g_voc_reg3); ST(g_voc_reg4); ST(g_voc_reg5);
+	ST(g_voc_reg6);
+}
+#endif

@@ -35,7 +35,7 @@ Put an Apple IIgs ROM in RetroArch's `system/gsplus/` folder:
 - A disk image goes into the drive its size fits: 5.25" (slot 6) up to 140 KB and `.dsk/.do/.nib/.d13`, 3.5" (slot 5) up to 800 KB, a SmartPort hard disk (slot 7) above and `.hdv`. A `.woz` goes by its own disk type.
 - A `config.kegs`-style file (`.kegs`, `.txt`, `.cfg`), such as the `config.txt` each eXoAppleIIGS game has, names the image in every drive (`s5d1 = Disk.2mg`, `s7d1 = game.po`). Relative names are taken from the file's own folder, without case. Its ROM path chooses ROM 01 (`ROM1`) or ROM 03; the other one is used if that one is missing.
 
-The core writes the `config.kegs` KEGS runs with into `saves/gsplus/<content>.kegs`, anew at every start.
+The core writes the `config.kegs` KEGS runs with into `saves/gsplus/<content>.kegs`, anew at every start; the battery RAM (the Control Panel's settings) carries over from the last run.
 
 ## Disk control
 
@@ -57,9 +57,12 @@ ROM version and expansion memory apply when the content is restarted, the rest a
 - Mouse: the ADB mouse.
 - RetroPad: the joystick (Joystick option), left stick or D-pad, A/Y button 0, B/X button 1.
 
+## Savestates
+
+Savestates hold the whole machine: CPU, memory, soft switches, sound, video, keyboard and mouse, and each drive's head. The disk images are not in them: KEGS writes to an image as the machine does, so loading a state does not undo what was written to a disk since. A state loads only into the same ROM version and memory size it was saved with.
+
 ## Not done yet
 
-- Savestates
 
 ## License
 

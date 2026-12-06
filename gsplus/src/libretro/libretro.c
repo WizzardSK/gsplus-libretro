@@ -23,6 +23,7 @@
 
 #include "defc.h"
 #include "libretro.h"
+#include "state.h"
 
 #ifdef _WIN32
 # include <direct.h>
@@ -764,6 +765,8 @@ write_config(const char *content)
 	char	dir[1024], rom[1024], line[4096], val[4096], cfgdir[1100];
 	const char *base;
 	FILE	*in, *out;
+	char	*bram;
+	size_t	bram_len;
 	int	want01 = 0, have_rom;
 
 	snprintf(cfgdir, sizeof(cfgdir), "%s/gsplus", g_save_dir);
@@ -809,9 +812,30 @@ write_config(const char *content)
 		return 0;
 	}
 
+	/* The battery RAM (the Control Panel's settings) KEGS saved in the
+	 * last run's file goes into the new one */
+	bram = 0;
+	bram_len = 0;
+	in = fopen(g_config_kegs_name, "r");
+	if(in) {
+		while(fgets(line, sizeof(line), in)) {
+			if(!strncmp(line, "bram", 4)) {
+				size_t len = strlen(line);
+				char *n = realloc(bram, bram_len + len + 1);
+				if(!n) {
+					break;
+				}
+				bram = n;
+				memcpy(bram + bram_len, line, len + 1);
+				bram_len += len;
+			}
+		}
+		fclose(in);
+	}
 	out = fopen(g_config_kegs_name, "w");
 	if(!out) {
 		lr_log(RETRO_LOG_ERROR, "Cannot write %s\n", g_config_kegs_name);
+		free(bram);
 		return 0;
 	}
 	fprintf(out, "# written by the GSplus libretro core for %s\n",
@@ -910,6 +934,10 @@ write_config(const char *content)
 	if(strcmp(opt("gsplus_ram"), "auto")) {
 		fprintf(out, "g_mem_size_exp = 0x%x\n",
 					atoi(opt("gsplus_ram")) * 0x100000);
+	}
+	if(bram) {
+		fputs(bram, out);
+		free(bram);
 	}
 	fclose(out);
 	lr_log(RETRO_LOG_INFO, "config %s, ROM %s\n", g_config_kegs_name, rom);
@@ -1150,9 +1178,108 @@ retro_run(void)
 	}
 }
 
-size_t retro_serialize_size(void) { return 0; }
-bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
-bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }
+/* ---------------------------------------------------------------------- */
+/* Savestates: a header, then every module's state (libretro/state.h)      */
+
+#define GSP_STATE_MAGIC		0x31505347	/* "GSP1" */
+#define GSP_STATE_VERSION	1
+
+extern word32 g_mem_size_total;
+extern int g_rom_version;
+extern int g_halt_sim;
+
+static void
+state_io(Stio *s)
+{
+	word32	magic = GSP_STATE_MAGIC, version = GSP_STATE_VERSION;
+	word32	mem = g_mem_size_total;
+	int	rom = g_rom_version;
+
+	ST(magic); ST(version); ST(mem); ST(rom);
+	if(s->mode == ST_LOAD) {
+		/* another machine (ROM, memory) or format: leave this one be */
+		if(magic != GSP_STATE_MAGIC || version != GSP_STATE_VERSION ||
+		   mem != g_mem_size_total || rom != g_rom_version) {
+			lr_log(RETRO_LOG_ERROR, "Savestate is for another "
+				"machine: ROM %d, %u KB (this one: ROM %d, "
+				"%u KB)\n", rom, mem >> 10, g_rom_version,
+				g_mem_size_total >> 10);
+			s->err = 1;
+			return;
+		}
+	}
+	sim_state(s);
+	moremem_state(s);
+	clock_state(s);
+	paddles_state(s);
+	doc_state(s);
+	sound_state(s);
+	mockingboard_state(s);
+	iwm_state(s);
+	adb_state(s);
+	video_state(s);
+	voc_state(s);
+}
+
+size_t
+retro_serialize_size(void)
+{
+	Stio	s = { 0, 0, 0, ST_SIZE, 0 };
+
+	if(!g_started) {
+		return 0;
+	}
+	state_io(&s);
+	return s.pos;
+}
+
+bool
+retro_serialize(void *data, size_t size)
+{
+	Stio	s = { data, 0, size, ST_SAVE, 0 };
+
+	if(!g_started) {
+		return false;
+	}
+	state_io(&s);
+	return !s.err;
+}
+
+bool
+retro_unserialize(const void *data, size_t size)
+{
+	Stio	s = { (unsigned char *)data, 0, size, ST_LOAD, 0 };
+	Stio	hdr = s;
+	word32	magic, version, mem;
+	int	rom;
+
+	if(!g_started || size < 16) {
+		return false;
+	}
+	/* the header first: a state of another machine changes nothing */
+	{
+		Stio *sp = &hdr;
+		hdr.mode = ST_LOAD;
+		st_io(sp, &magic, 4); st_io(sp, &version, 4);
+		st_io(sp, &mem, 4); st_io(sp, &rom, sizeof(rom));
+		if(magic != GSP_STATE_MAGIC || version != GSP_STATE_VERSION ||
+		   mem != g_mem_size_total || rom != g_rom_version) {
+			lr_log(RETRO_LOG_ERROR, "Savestate is for another "
+				"machine or core version\n");
+			return false;
+		}
+	}
+	state_io(&s);
+	if(s.err) {
+		lr_log(RETRO_LOG_ERROR, "Savestate is cut short\n");
+	}
+	/* the memory map follows the restored switches */
+	setup_pageinfo();
+	g_halt_sim = 0;
+	g_snd_frames = 0;
+	video_set_x_refresh_needed(g_km, 1);
+	return !s.err;
+}
 void retro_cheat_reset(void) { }
 void retro_cheat_set(unsigned index, bool enabled, const char *code) { (void)index; (void)enabled; (void)code; }
 void *retro_get_memory_data(unsigned id) { (void)id; return 0; }

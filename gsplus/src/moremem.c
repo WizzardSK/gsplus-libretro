@@ -2275,3 +2275,21 @@ read_vid_counters(int loc, dword64 dfcyc)
 	return (mask | (lines_since_vbl & 0xff));
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+moremem_state(Stio *s)
+{
+	ST(g_num_shadow_all_banks); ST(g_em_emubyte_cnt);
+	ST(g_paddle_buttons); ST(g_irq_pending);
+	ST(g_c023_val); ST(g_c029_val_some); ST(g_c02b_val);
+	ST(g_c02d_int_crom); ST(g_c033_data); ST(g_c034_val);
+	ST(g_c035_shadow_reg); ST(g_c036_val_speed); ST(g_c03ef_doc_ptr);
+	ST(g_c041_val); ST(g_c046_val); ST(g_c05x_annuncs);
+	ST(g_c068_statereg); ST(g_c06d_val); ST(g_c06f_val);
+	ST(g_zipgs_unlock); ST(g_zipgs_reg_c059); ST(g_zipgs_reg_c05a);
+	ST(g_zipgs_reg_c05b); ST(g_zipgs_reg_c05c); ST(g_c06c_latched_cyc);
+	ST(g_slinky_addr); ST(g_slinky_ram);
+}
+#endif

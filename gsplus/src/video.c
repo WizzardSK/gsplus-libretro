@@ -2976,3 +2976,35 @@ float_bus_lines(dword64 dfcyc, word32 lines_since_vbl)
 
 	return val;
 }
+
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+video_state(Stio *s)
+{
+	ST(g_cur_a2_stat); ST(g_a2_filt_stat); ST(g_a2_line_left_edge);
+	ST(g_a2_line_right_edge); ST(g_cur_border_colors);
+	ST(g_superhires_scan_save); ST(g_palette_change_cnt);
+	ST(g_vbl_border_color); ST(g_border_last_vbl_changes);
+	ST(g_saved_line_palettes); ST(g_num_lines_superhires);
+	ST(g_num_lines_superhires640); ST(g_num_lines_prev_superhires);
+	ST(g_num_lines_prev_superhires640); ST(g_video_all_stat_pos);
+	ST(g_video_all_stat); ST(g_video_filt_stat_pos); ST(g_video_filt_stat);
+	ST(g_flash_count); ST(g_num_border_changes); ST(g_border_changes);
+	ST(g_video_dfcyc_check_input); ST(g_vid_update_last_line);
+	ST(g_video_save_all_stat_pos);
+	if(s->mode == ST_LOAD) {
+		/* everything on screen is drawn again from the restored memory */
+		int i;
+		for(i = 0; i < SLOW_MEM_CH_SIZE; i++) {
+			g_slow_mem_changed[i] = (word32)-1;
+		}
+		g_border_sides_refresh_needed = 1;
+		g_border_special_refresh_needed = 1;
+		g_border_line24_refresh_needed = 1;
+		g_status_refresh_needed = 1;
+		video_force_reparse();
+	}
+}
+#endif

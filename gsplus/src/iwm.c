@@ -3750,3 +3750,85 @@ dummy2(word32 psr)
 {
 	printf("dummy2 psr: %05x\n", psr);
 }
+
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+/* A drive's head and timing, if the same image is in it as when the state
+ * was saved: the image itself is a file, written through as the machine
+ * writes to it, and not part of the state. */
+static void
+st_disk(Stio *s, Disk *dsk)
+{
+	char	name[1024];
+	int	trk, same;
+
+	memset(name, 0, sizeof(name));
+	if(dsk->fd >= 0 && dsk->name_ptr) {
+		snprintf(name, sizeof(name), "%s", dsk->name_ptr);
+	}
+	if(s->mode == ST_LOAD) {
+		char	cur[1024];
+		memset(cur, 0, sizeof(cur));
+		if(dsk->fd >= 0 && dsk->name_ptr) {
+			snprintf(cur, sizeof(cur), "%s", dsk->name_ptr);
+		}
+		ST(name);
+		same = !strcmp(name, cur) && cur[0];
+	} else {
+		ST(name);
+		same = 1;
+	}
+	{
+		Disk	tmp = *dsk;
+		trk = (dsk->cur_trk_ptr && dsk->trks) ?
+				(int)(dsk->cur_trk_ptr - dsk->trks) : -1;
+		ST(tmp.dfcyc_last_read); ST(tmp.cur_frac_track);
+		ST(tmp.last_phases); ST(tmp.dfcyc_last_phases);
+		ST(tmp.cur_fbit_pos); ST(tmp.fbit_mult);
+		ST(tmp.cur_track_bits); ST(tmp.just_ejected); ST(trk);
+		if(s->mode == ST_LOAD && same) {
+			dsk->dfcyc_last_read = tmp.dfcyc_last_read;
+			dsk->cur_frac_track = tmp.cur_frac_track;
+			dsk->last_phases = tmp.last_phases;
+			dsk->dfcyc_last_phases = tmp.dfcyc_last_phases;
+			dsk->fbit_mult = tmp.fbit_mult;
+			dsk->just_ejected = tmp.just_ejected;
+			if(trk >= 0 && trk < dsk->num_tracks && dsk->trks) {
+				dsk->cur_trk_ptr = &(dsk->trks[trk]);
+				dsk->cur_track_bits = dsk->trks[trk].track_bits;
+				dsk->cur_fbit_pos = tmp.cur_fbit_pos;
+				if(dsk->cur_track_bits &&
+				   (dsk->cur_fbit_pos >> 9) >=
+						dsk->cur_track_bits) {
+					dsk->cur_fbit_pos = 0;
+				}
+			}
+		}
+	}
+}
+
+void
+iwm_state(Stio *s)
+{
+	int	i;
+
+	ST(g_iwm.dfcyc_last_fastemul_read); ST(g_iwm.state);
+	ST(g_iwm.motor_off_vbl_count); ST(g_iwm.forced_sync_bit);
+	ST(g_iwm.last_rd_bit); ST(g_iwm.write_val); ST(g_iwm.wr_last_bit);
+	ST(g_iwm.wr_qtr_track); ST(g_iwm.wr_num_bits);
+	ST(g_iwm.wr_prior_num_bits); ST(g_iwm.wr_delta);
+	ST(g_iwm.num_active_writes);
+	ST(g_iwm_motor_on); ST(g_fast_disk_emul); ST(g_slow_525_emul_wr);
+	ST(g_dfcyc_end_emul_wr); ST(g_fast_disk_unnib); ST(g_iwm_fake_fast);
+	ST(g_iwm_last_phase_dfcyc); ST(g_cnt_enable2_handshake);
+	ST(g_iwm_dynapro_last_vbl_count);
+	for(i = 0; i < 2; i++) {
+		st_disk(s, &g_iwm.drive525[i]);
+		st_disk(s, &g_iwm.drive35[i]);
+	}
+	for(i = 0; i < MAX_C7_DISKS; i++) {
+		st_disk(s, &g_iwm.smartport[i]);
+	}
+}
+#endif

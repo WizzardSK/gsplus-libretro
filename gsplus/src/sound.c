@@ -1002,3 +1002,15 @@ sound_write_c030(dword64 dfcyc)
 	doc_printf("touch c030, num this vbl: %04x\n", num);
 }
 
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+sound_state(Stio *s)
+{
+	ST(g_mockingboard); ST(g_last_mock_vbl_count);
+	ST(g_last_sound_play_dsamp); ST(g_c030_fsamps);
+	ST(g_num_c030_fsamps); ST(g_c030_state); ST(g_c030_dsamp_last_toggle);
+	ST(g_doc_dsamps_extra); ST(g_queued_samps); ST(g_queued_nonsamps);
+}
+#endif

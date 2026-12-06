@@ -1088,3 +1088,15 @@ doc_show_ensoniq_state()
 	}
 #endif
 }
+
+#ifdef __LIBRETRO__
+#include "libretro/state.h"
+
+void
+doc_state(Stio *s)
+{
+	ST(g_doc_sound_ctl); ST(g_doc_saved_val); ST(g_doc_num_osc_en);
+	ST(g_doc_vol); ST(g_doc_saved_ctl); ST(g_num_osc_interrupting);
+	ST(g_doc_regs); ST(doc_ram);
+}
+#endif
