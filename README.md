@@ -13,7 +13,7 @@ make -f Makefile.libretro                 # Linux, gsplus_libretro.so
 make -f Makefile.libretro platform=win    # MSYS2/mingw, gsplus_libretro.dll
 ```
 
-CI (`.github/workflows/libretro.yml`) builds Linux x86_64 and aarch64 and Windows x86_64 on every push to `libretro`.
+CI (`.github/workflows/libretro.yml`) builds Linux x86_64 and aarch64, Windows x86_64 and Android arm64-v8a on every push to `libretro`.
 
 ## ROM
 
@@ -38,6 +38,8 @@ Put an Apple IIgs ROM in RetroArch's `system/gsplus/` folder:
 The core writes the `config.kegs` KEGS runs with into `saves/gsplus/<content>.kegs`, anew at every start; the battery RAM (the Control Panel's settings) carries over from the last run.
 
 ## Disk control
+
+On Android the content can be in a folder RetroArch opens through the storage access framework (saf://, such as an SD card): `.m3u` and `config.kegs` files are read through RetroArch's VFS, and each disk image is copied once into `saves/gsplus/`, where the core then reads and writes it (KEGS works on file descriptors, which such a path has none of).
 
 RetroArch's Disc Control menu swaps the content's 3.5" and 5.25" disks (the drives of a `config.kegs`, the lines of an `.m3u`) in the drive the first one is in; Load New Disc adds any image.
 

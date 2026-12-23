@@ -1,5 +1,5 @@
 # GSplus libretro core
-#   make -f Makefile.libretro [platform=unix|win|osx] [DEBUG=1]
+#   make -f Makefile.libretro [platform=unix|win|osx|android] [DEBUG=1]
 
 TARGET_NAME := gsplus
 SRC := gsplus/src
@@ -23,6 +23,11 @@ ifneq ($(filter win%,$(platform)),)
    TARGET  := $(TARGET_NAME)_libretro.dll
    LDFLAGS += -shared -static-libgcc -Wl,--version-script=$(SRC)/libretro/link.T -Wl,--no-undefined
    LIBS    += -lws2_32 -lwinmm
+else ifeq ($(platform),android)
+   # CC: the NDK's clang (the CI job)
+   TARGET  := $(TARGET_NAME)_libretro_android.so
+   fpic    := -fPIC
+   LDFLAGS += -shared -Wl,--version-script=$(SRC)/libretro/link.T -Wl,--no-undefined -Wl,-Bsymbolic
 else ifeq ($(platform),osx)
    TARGET  := $(TARGET_NAME)_libretro.dylib
    fpic    := -fPIC
@@ -49,7 +54,7 @@ CORE := adb engine_c clock config debugger scc scc_socket_driver \
 	undeflate dynapro dyna_type dyna_filt dyna_validate applesingle video \
 	voc compile_time
 
-OBJS := $(addprefix $(SRC)/,$(addsuffix .o,$(CORE))) $(SRC)/libretro/libretro.o
+OBJS := $(addprefix $(SRC)/,$(addsuffix .o,$(CORE))) $(SRC)/libretro/libretro.o $(SRC)/libretro/libretro_vfs.o
 
 all: $(TARGET)
 

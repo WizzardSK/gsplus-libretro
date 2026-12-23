@@ -23,6 +23,7 @@
 
 #include "defc.h"
 #include "libretro.h"
+#include "libretro_vfs.h"
 #include "state.h"
 
 #ifdef _WIN32
@@ -491,6 +492,7 @@ images_add(const char *path, int slot, int drive)
 }
 
 static const char *drive_for(const char *path);
+static void local_copy(char *path, size_t len);
 
 /* The drive an image swapped in goes in: the content's drive if it is the
  * same kind, else drive 1 of the kind it is */
@@ -543,6 +545,8 @@ dc_set_image_index(unsigned index)
 static bool RETRO_CALLCONV
 dc_replace_image_index(unsigned index, const struct retro_game_info *info)
 {
+	char	path[4096];
+
 	if(index >= g_num_img) {
 		return false;
 	}
@@ -556,8 +560,10 @@ dc_replace_image_index(unsigned index, const struct retro_game_info *info)
 		}
 		return true;
 	}
+	snprintf(path, sizeof(path), "%s", info->path);
+	local_copy(path, sizeof(path));
 	free(g_img[index]);
-	g_img[index] = strdup(info->path);
+	g_img[index] = strdup(path);
 	return true;
 }
 
@@ -759,6 +765,50 @@ path_in_dir(const char *dir, const char *name, char *out, size_t outlen)
 	closedir(d);
 }
 
+/* An image at a path only RetroArch opens (Android's saf://) is copied into
+ * the save directory once, as KEGS reads and writes images through
+ * descriptors: path becomes the copy's, which keeps what the Apple IIgs
+ * writes to it */
+static void
+local_copy(char *path, size_t len)
+{
+	char	dst[1100], buf[65536];
+	const char *base;
+	struct stat st;
+	FILE	*in, *out;
+	size_t	n;
+	int	ok;
+
+	if(!content_is_frontend(path)) {
+		return;
+	}
+	base = strrchr(path, '/');
+	base = base ? base + 1 : path;
+	snprintf(dst, sizeof(dst), "%s/gsplus/%s", g_save_dir, base);
+	if(stat(dst, &st) != 0) {
+		in = content_fopen(path, "rb");
+		if(!in) {
+			lr_log(RETRO_LOG_ERROR, "Cannot open %s\n", path);
+			return;
+		}
+		out = fopen(dst, "wb");
+		ok = out != 0;
+		while(ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) {
+			ok = fwrite(buf, 1, n, out) == n;
+		}
+		fclose(in);
+		if(out && fclose(out)) {
+			ok = 0;
+		}
+		if(!ok) {
+			lr_log(RETRO_LOG_ERROR, "Cannot copy %s to %s\n", path, dst);
+			remove(dst);
+			return;
+		}
+	}
+	snprintf(path, len, "%s", dst);
+}
+
 static int
 write_config(const char *content)
 {
@@ -786,7 +836,7 @@ write_config(const char *content)
 
 	if(content && is_config_file(content)) {
 		/* The ROM version the file names (GSplus\ROM1 -> ROM 01) */
-		in = fopen(content, "r");
+		in = content_fopen(content, "r");
 		if(!in) {
 			lr_log(RETRO_LOG_ERROR, "Cannot open %s\n", content);
 			return 0;
@@ -846,7 +896,7 @@ write_config(const char *content)
 	} else if(!strcasecmp(ext_of(content), "m3u")) {
 		/* one image per line, relative to the playlist; the first one
 		 * goes in */
-		in = fopen(content, "r");
+		in = content_fopen(content, "r");
 		while(in && fgets(line, sizeof(line), in)) {
 			size_t len = strlen(line);
 			char *v = line, *s;
@@ -870,6 +920,7 @@ write_config(const char *content)
 			} else {
 				snprintf(val, sizeof(val), "%s", v);
 			}
+			local_copy(val, sizeof(val));
 			if(g_num_img == 0) {
 				const char *d = drive_for(val);
 				fprintf(out, "%s = %s\n", d, val);
@@ -882,7 +933,7 @@ write_config(const char *content)
 			fclose(in);
 		}
 	} else if(is_config_file(content)) {
-		in = fopen(content, "r");
+		in = content_fopen(content, "r");
 		while(in && fgets(line, sizeof(line), in)) {
 			char *p = line, *eq;
 			size_t len = strlen(line);
@@ -910,6 +961,9 @@ write_config(const char *content)
 				} else {
 					snprintf(val, sizeof(val), "%s", v);
 				}
+				if(*v) {
+					local_copy(val, sizeof(val));
+				}
 				/* "s7d1 " -> "s7d1" */
 				for(s = eq - 1; s >= p && (*s == ' ' || *s == '\t'); s--) {
 					*s = 0;
@@ -926,9 +980,12 @@ write_config(const char *content)
 			fclose(in);
 		}
 	} else {
-		const char *d = drive_for(content);
-		fprintf(out, "%s = %s\n", d, content);
-		images_add(content, d[1] - '0', 0);
+		const char *d;
+		snprintf(val, sizeof(val), "%s", content);
+		local_copy(val, sizeof(val));
+		d = drive_for(val);
+		fprintf(out, "%s = %s\n", d, val);
+		images_add(val, d[1] - '0', 0);
 	}
 	/* the options win over the content's configuration */
 	if(strcmp(opt("gsplus_ram"), "auto")) {
@@ -959,6 +1016,9 @@ retro_set_environment(retro_environment_t cb)
 	}
 	cb(RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME, &no_content);
 	set_core_options();
+	/* content at a path only RetroArch opens (Android's saf://) is read
+	 * through its VFS */
+	content_vfs_init(cb);
 }
 
 void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
