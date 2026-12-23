@@ -31,7 +31,7 @@
 #endif
 #include <errno.h>
 
-#if defined(_WIN32) || defined(__CYGWIN__) || defined(MAC)
+#if defined(_WIN32) || defined(__CYGWIN__) || defined(MAC) || defined(__ANDROID__)
 # define KEGS_CAN_FORK	0
 #else
 	// Linux, or other Unix, we may fork and run sound in the child
