@@ -21,7 +21,7 @@
 # include "protos_sdl.h"
 #endif
 
-#if defined(__linux__) || defined(OSS)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(OSS)
 # include <sys/soundcard.h>
 #endif
 
@@ -449,7 +449,7 @@ child_sound_loop(int read_fd, int write_fd, word32 *shm_addr)
 	g_audio_rate = g_preferred_rate;
 
 	did_init = 0;
-#if defined(__linux__) || defined(OSS)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(OSS)
 	did_init = child_sound_init_linux();
 #endif
 
@@ -485,7 +485,7 @@ child_sound_loop(int read_fd, int write_fd, word32 *shm_addr)
 }
 
 
-#if defined(__linux__) || defined(OSS)
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(OSS)
 int
 child_sound_init_linux()
 {
